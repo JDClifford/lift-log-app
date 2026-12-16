@@ -413,7 +413,7 @@ trophy:'<path d="M7.5 4.5h9v5a4.5 4.5 0 01-9 0v-5zM7.5 6.5H4.5a3 3 0 003 3.5M16.
 edit:'<path d="M4.5 19.5h4l10-10-4-4-10 10v4zM13 7l4 4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',flame:'<path d="M12 21c-4 0-6.5-2.6-6.5-6.2 0-3.4 2.6-5.3 3.6-8.3.6 2 1.8 3 2.9 3.4.3-2.7 1.6-5 3.5-6.4-.3 2.4.6 4.3 2 6 1.3 1.6 1.5 3 1.5 4.4C19 17.9 16 21 12 21z"/>'};
 const icon=(n,c)=>`<svg class="i${c?' '+c:''}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 const LS='liftlog.v1';
-const BUILD='Dec 16, 10:30 AM';
+const BUILD='Dec 16, 10:40 AM';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -1194,7 +1194,8 @@ function importText(t){
   if(!d){$('#bkMsg').textContent="That isn't a Lift log backup.";return}
   const ks=Object.keys(d),wn=ks.filter(k=>k.startsWith('wo_')).length,neww=ks.filter(k=>k.startsWith('wo_')&&!docs.has(k)).length;
   if(!ks.length){$('#bkMsg').textContent='That backup is empty.';return}
-  confirmSheet('Import this backup?',`It has ${wn} workout${wn===1?'':'s'} (${neww} new here), plus routines, notes and settings. Matching entries here are replaced by the backup's copy.`,'Import',()=>{for(const k of ks)put(k,d[k]);render();toastMsg('Imported '+wn+' workout'+(wn===1?'':'s'))});
+  const onlyT=ks.length===1&&ks[0]==='targets';
+  confirmSheet(onlyT?'Load next week\'s targets?':'Import this backup?',onlyT?'Your weekly review sets new weights and reps. They replace any targets here now.':`It has ${wn} workout${wn===1?'':'s'} (${neww} new here), plus routines, notes and settings. Matching entries here are replaced by the backup's copy.`,onlyT?'Load':'Import',()=>{for(const k of ks)put(k,d[k]);render();toastMsg(onlyT?'New targets loaded':'Imported '+wn+' workout'+(wn===1?'':'s'))});
 }
 function toastMsg(t){let el=$('#toastx');if(!el){el=document.createElement('div');el.id='toastx';document.body.appendChild(el)}el.textContent=t;el.className='on';clearTimeout(el._t);el._t=setTimeout(()=>el.className='',2600)}
 function noteSheet(id){const c=exCfg(id);S.noteEx=id;sheet(`<h3>${esc(exById(id).name)}</h3><p class="d">Seat height, pads, handle position</p><div class="form"><div class="fr ta"><textarea id="noteT" placeholder="Seat 4, back pad 2, handles wide" aria-label="Machine notes" autofocus>${esc(c.note)}</textarea></div></div><div class="row2"><button class="big plain" data-a="close">Cancel</button><button class="big pri" data-a="noteSave">Save</button></div>`)}

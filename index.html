@@ -45,6 +45,9 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 #sync i{width:7px;height:7px;border-radius:50%;background:var(--ok)}
 #toastx{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);font-size:14px;font-weight:600;padding:10px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:.25s;z-index:60}#toastx.on{opacity:1;transform:translate(-50%,0)}
 .datac{margin-top:16px}
+.ghs{margin-top:14px;padding-top:12px;border-top:1px solid var(--line,rgba(127,127,127,.2))}
+.ghs .row2{margin-top:10px}.ghs .bad{color:var(--acc)}.ghs .big{margin-top:8px}
+.ghsteps{margin:10px 0 12px;padding-left:20px;font-size:14px;line-height:1.45;color:var(--mute)}.ghsteps li{margin:3px 0}
 .review{margin-top:12px;padding:14px 16px}
 .review .k{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--acc)}
 .review .k svg{width:15px;height:15px}
@@ -413,7 +416,7 @@ trophy:'<path d="M7.5 4.5h9v5a4.5 4.5 0 01-9 0v-5zM7.5 6.5H4.5a3 3 0 003 3.5M16.
 edit:'<path d="M4.5 19.5h4l10-10-4-4-10 10v4zM13 7l4 4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',flame:'<path d="M12 21c-4 0-6.5-2.6-6.5-6.2 0-3.4 2.6-5.3 3.6-8.3.6 2 1.8 3 2.9 3.4.3-2.7 1.6-5 3.5-6.4-.3 2.4.6 4.3 2 6 1.3 1.6 1.5 3 1.5 4.4C19 17.9 16 21 12 21z"/>'};
 const icon=(n,c)=>`<svg class="i${c?' '+c:''}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 const LS='liftlog.v1';
-const BUILD='Dec 16, 10:40 AM';
+const BUILD='Dec 16, 11:00 AM';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -435,7 +438,7 @@ const tile=(ex,sm)=>`<span class="tile${sm?' sm':''}" style="background:${GCOL[e
 let docs=new Map(),pending={},db=null,base='',mode='loading',seq=0;
 try{const o=JSON.parse(localStorage.getItem(LS)||'{}');docs=new Map(Object.entries(o.docs||{}));pending=o.pending||{}}catch(e){}
 function lsSave(){try{localStorage.setItem(LS,JSON.stringify({docs:Object.fromEntries(docs),pending}))}catch(e){}}
-function put(id,data){if(data==null)docs.delete(id);else docs.set(id,clone(data));pending[id]=++seq+Date.now();lsSave();flushSoon()}
+function put(id,data){if(data==null)docs.delete(id);else docs.set(id,clone(data));pending[id]=++seq+Date.now();lsSave();flushSoon();if(/^wo_/.test(id)&&typeof ghSoon==='function')ghSoon()}
 let flushT=null,flushing=false;
 function flushSoon(ms=400){clearTimeout(flushT);flushT=setTimeout(flush,ms)}
 async function flush(){
@@ -1138,6 +1141,10 @@ document.addEventListener('click',ev=>{
     render();sheet(`<div class="trophy" style="background:var(--blue)">${icon('wave')}</div><h3 class="center">Cardio saved</h3><p class="d center num">${esc(rowSum({secs,meters:m}).join(' · '))}</p><div class="stack"><button class="big pri" data-a="close">Done</button></div>`);break}
   case 'sheetOk':{const f=sheetCb;closeSheet();f&&f();break}
   case 'close':closeSheet();break;
+  case 'ghSheet':ghSheet();break;
+  case 'ghSave':ghSave();break;
+  case 'ghNow':ghSync();render();break;
+  case 'ghOff':confirmSheet('Turn off GitHub sync?','The key is removed from this browser. Workouts already on GitHub stay there.','Turn off',()=>{try{localStorage.removeItem(GK);localStorage.removeItem(GSY)}catch(e){}S.gh=null;render()},1);break;
   case 'feel':{const g=b.closest('[data-wo]'),id=g.dataset.wo,w=docs.get(id)||{},k=w.feel===v?'':v;setFeel(id,{feel:k});g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.v===k)));break}
   case 'feelSave':{const t=$('#feelNote');if(t)setFeel(v,{note:t.value.trim()});closeSheet();render();break}
   case 'feelEdit':feelSheet(v);break;
@@ -1156,7 +1163,7 @@ function lastBackup(){try{return +localStorage.getItem(BK)||0}catch(e){return 0}
 function dataCard(){
   const lb=lastBackup(),n=workouts().length;
   const where=mode==='db'?'Saved to your Claude account.':'Saved in this browser only.';
-  return `<div class="card datac"><h4>Your data</h4><p class="sets">${where} ${lb?'Last backup '+esc((x=>/^[TY]/.test(x)?x.toLowerCase():x)(ago(lb)))+'.':'No backup yet.'}</p><div class="row2"><button class="big plain" data-a="exportSheet"${n||docs.size?'':' disabled'}>${icon('down')}Export</button><button class="big plain" data-a="importSheet">${icon('up')}Import</button></div></div>`;
+  return `<div class="card datac"><h4>Your data</h4><p class="sets">${where} ${lb?'Last backup '+esc((x=>/^[TY]/.test(x)?x.toLowerCase():x)(ago(lb)))+'.':'No backup yet.'}</p><div class="row2"><button class="big plain" data-a="exportSheet"${n||docs.size?'':' disabled'}>${icon('down')}Export</button><button class="big plain" data-a="importSheet">${icon('up')}Import</button></div>${ghCard()}</div>`;
 }
 function backupJSON(){const o={};for(const [k,v] of docs)if(k!=='active')o[k]=v;return JSON.stringify({app:'lift-log',v:1,exported:Date.now(),docs:o})}
 function backupName(){const d=new Date();return 'lift-log-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.json'}
@@ -1223,6 +1230,65 @@ document.addEventListener('keydown',ev=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(activeT);saveActive();flush()}else tick()});
 onData(true);
 connect();
+/* web build only: save workouts to data/workouts in the lift-log-app repo and read data/targets.json from it */
+const GH={owner:'JDClifford',repo:'lift-log-app',br:'main',dir:'data/workouts/',tg:'data/targets.json'},GK='liftlog.ghkey',GSY='liftlog.ghsync';
+const ghOn=()=>/\.github\.io$/.test(location.hostname)||!!window.LL_GH;
+const ghKey=()=>{try{return localStorage.getItem(GK)||''}catch(e){return ''}};
+const ghMap=()=>{try{return JSON.parse(localStorage.getItem(GSY)||'{}')}catch(e){return {}}};
+const ghHash=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h.toString(36)+'.'+t.length};
+const b64d=b=>decodeURIComponent(escape(atob(String(b).replace(/\s/g,''))));
+let ghT=null,ghBusy=false;
+function ghSoon(ms=3000){try{if(!ghOn()||!ghKey())return;clearTimeout(ghT);ghT=setTimeout(ghSync,ms)}catch(e){}}
+async function ghApi(path,opt={}){
+  const r=await fetch('https://api.github.com/repos/'+GH.owner+'/'+GH.repo+path,{...opt,cache:'no-store',headers:{Authorization:'Bearer '+(opt.key||ghKey()),Accept:opt.raw?'application/vnd.github.raw+json':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(opt.body?{'Content-Type':'application/json'}:{})}});
+  if(!r.ok){const e=new Error('gh '+r.status);e.status=r.status;throw e}
+  return opt.raw?r.text():r.status===204?null:r.json();
+}
+const ghWhy=e=>e.status===401?'Your GitHub key isn\'t working. It may have expired.':(e.status===403||e.status===404)?'Your key can\'t save to lift-log-app. It needs Contents set to Read and write.':'Couldn\'t reach GitHub. I\'ll try again next time you open the app.';
+async function ghPush(){
+  const syn=ghMap(),files={},ch=[],gone=[];
+  for(const [k,v] of docs)if(/^wo_/.test(k)&&v&&v.kind==='wo'){const t=JSON.stringify(v,null,1)+'\n';files[k]=t;if(syn[k]!==ghHash(t))ch.push(k)}
+  for(const k in syn)if(!files[k])gone.push(k);
+  if(!ch.length&&!gone.length)return 0;
+  for(let tries=0;;tries++){
+    const ref=await ghApi('/git/ref/heads/'+GH.br),base=ref.object.sha,cm=await ghApi('/git/commits/'+base);
+    let drop=gone;
+    const mk=d=>[...ch.map(k=>({path:GH.dir+k+'.json',mode:'100644',type:'blob',content:files[k]})),...d.map(k=>({path:GH.dir+k+'.json',mode:'100644',type:'blob',sha:null}))];
+    let tree;try{tree=await ghApi('/git/trees',{method:'POST',body:JSON.stringify({base_tree:cm.tree.sha,tree:mk(drop)})})}catch(e){if(e.status!==422||!drop.length)throw e;drop=[];tree=await ghApi('/git/trees',{method:'POST',body:JSON.stringify({base_tree:cm.tree.sha,tree:mk([])})})}
+    const n=ch.length,msg=n===1&&!gone.length?'Log '+(docs.get(ch[0]).name||'workout')+', '+new Date(docs.get(ch[0]).start).toISOString().slice(0,10):'Sync '+n+' workout'+(n===1?'':'s')+(gone.length?', remove '+gone.length:'');
+    const c=await ghApi('/git/commits',{method:'POST',body:JSON.stringify({message:msg,tree:tree.sha,parents:[base]})});
+    try{await ghApi('/git/refs/heads/'+GH.br,{method:'PATCH',body:JSON.stringify({sha:c.sha})})}catch(e){if(e.status===422&&tries<2)continue;throw e}
+    const m=ghMap();for(const k of ch)m[k]=ghHash(files[k]);for(const k of gone)delete m[k];try{localStorage.setItem(GSY,JSON.stringify(m))}catch(e){}
+    return n+gone.length;
+  }
+}
+async function ghPull(){
+  let t;try{t=JSON.parse(await ghApi('/contents/'+GH.tg+'?ref='+GH.br,{raw:true}))}catch(e){if(e.status===404)return false;throw e}
+  if(!t||typeof t!=='object'||!t.set||typeof t.set!=='object')return false;
+  const cur=docs.get('targets');if(cur&&+cur.at>=+t.at)return false;
+  put('targets',{at:+t.at||Date.now(),week:String(t.week||''),set:t.set,note:String(t.note||'')});return true;
+}
+async function ghSync(){
+  if(!ghOn()||!ghKey()||ghBusy)return;ghBusy=true;S.gh={...(S.gh||{}),busy:true};
+  try{const n=await ghPush(),got=await ghPull();S.gh={at:Date.now(),err:''};if(got&&S.view==='start')toastMsg('New targets from your weekly review')}
+  catch(e){S.gh={at:(S.gh&&S.gh.at)||0,err:ghWhy(e)}}
+  ghBusy=false;if(S.view==='history'||S.view==='start')render();
+}
+function ghCard(){
+  if(!ghOn())return '';const k=ghKey();
+  if(!k)return `<div class="ghs"><p class="sets">Save every workout to your lift-log-app repo on GitHub, so your weekly review can read it.</p><button class="big plain" data-a="ghSheet">${icon('up')}Set up GitHub sync</button></div>`;
+  const g=S.gh||{},st=g.busy?'Syncing…':g.err?esc(g.err):g.at?'Synced to GitHub '+(Date.now()-g.at<6e4?'just now':Date.now()-g.at<36e5?Math.round((Date.now()-g.at)/6e4)+' min ago':'at '+esc(clock(g.at)))+'.':'GitHub sync is on.';
+  return `<div class="ghs"><p class="sets${g.err?' bad':''}">${st} Workouts and notes in lift-log-app are public.</p><div class="row2"><button class="big plain" data-a="ghNow"${g.busy?' disabled':''}>Sync now</button><button class="big plain" data-a="ghOff">Turn off</button></div></div>`;
+}
+function ghSheet(){sheet(`<h3>GitHub sync</h3><p class="d">Make a key on GitHub that can only change files in lift-log-app, then paste it here. It stays in this browser.</p><ol class="ghsteps"><li>On GitHub, open Settings, then Developer settings, then Fine-grained tokens, and tap Generate new token.</li><li>Name it Lift log and pick an expiration.</li><li>Under Repository access, choose Only select repositories and pick lift-log-app.</li><li>Under Permissions, set Contents to Read and write. Leave the rest as is.</li><li>Generate it, copy it and paste it below.</li></ol><div class="form"><div class="fr"><input id="ghKeyIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" aria-label="GitHub key"></div></div><p class="d" id="ghMsg" role="status"></p><div class="row2"><button class="big plain" data-a="close">Cancel</button><button class="big pri" data-a="ghSave">Save</button></div>`)}
+async function ghSave(){
+  const k=($('#ghKeyIn').value||'').trim(),m=$('#ghMsg');if(!k){m.textContent='Paste your key first.';return}
+  m.textContent='Checking the key…';
+  try{const r=await ghApi('',{key:k});if(r.permissions&&r.permissions.push===false){m.textContent='That key can read lift-log-app but not save to it. Set Contents to Read and write.';return}}
+  catch(e){m.textContent=e.status===401?'GitHub didn\'t accept that key.':(e.status===404||e.status===403)?'That key can\'t reach lift-log-app. Pick it under Repository access.':'Couldn\'t reach GitHub. Check your connection.';return}
+  try{localStorage.setItem(GK,k)}catch(e){}closeSheet();toastMsg('GitHub sync is on');ghSync();
+}
+setTimeout(ghSync,2500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)ghSync()});
 /* web build only: notice when a newer version is published and offer to load it */
 async function checkUpdate(){
   if(!/\.github\.io$/.test(location.hostname))return;

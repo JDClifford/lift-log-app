@@ -401,6 +401,7 @@ svg.chart{width:100%;height:200px;display:block}
 .wu.skipped span{display:flex;align-items:center;gap:6px;flex:1}.wu.skipped svg.i{width:16px;height:16px}
 .wu.donec .ok{width:28px;height:28px;border-radius:7px;background:var(--ok);color:#fff;display:grid;place-items:center}.wu.donec .ok svg.i{width:16px;height:16px;stroke-width:3}
 .wu.donec b{color:var(--ink)}
+.wu.exdone{text-transform:none;letter-spacing:0;text-align:left}.wu.exdone b{display:block;font-size:16px}.wu.exdone small{display:block;font-weight:600;font-size:13px;color:var(--mute);margin-top:2px}.exhide{margin-left:auto;margin-right:4px}
 .gfigs.one{grid-template-columns:minmax(0,200px);justify-content:center}
 .hero li.wul{opacity:.7;font-weight:500}
 
@@ -703,7 +704,7 @@ trophy:'<path d="M7.5 4.5h9v5a4.5 4.5 0 01-9 0v-5zM7.5 6.5H4.5a3 3 0 003 3.5M16.
 edit:'<path d="M4.5 19.5h4l10-10-4-4-10 10v4zM13 7l4 4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',flame:'<path d="M12 21c-4 0-6.5-2.6-6.5-6.2 0-3.4 2.6-5.3 3.6-8.3.6 2 1.8 3 2.9 3.4.3-2.7 1.6-5 3.5-6.4-.3 2.4.6 4.3 2 6 1.3 1.6 1.5 3 1.5 4.4C19 17.9 16 21 12 21z"/>'};
 const icon=(n,c)=>`<svg class="i${c?' '+c:''}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 const LS='millcrawl.v1';
-const BUILD='Dec 17, 10:15 PM';
+const BUILD='Dec 17, 10:30 PM';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -899,8 +900,10 @@ function vWorkout(){
   let h=`<div class="wbar"><input id="wname" aria-label="Workout name" value="${esc(a.name)}"></div><div class="prog"><i style="width:${tot?dn/tot*100:0}%"></i></div><p class="progt">${dn} of ${tot} sets done · started ${clock(a.start)}</p>`;
   h+=wuCard(a,'warm');
   a.items.forEach((it,i)=>{
-    const ex=exById(it.ex),p=plan(it.ex),cfg=exCfg(it.ex);
-    h+=`<section class="card ex" data-i="${i}">${foeBanner(it,i,G)}<div class="exh">${tile(ex,1)}<h3>${esc(ex.name)}</h3>${GUIDE[it.ex]?`<button class="more info" data-a="guide" data-v="${esc(it.ex)}" aria-label="How to use ${esc(ex.name)}">${icon('info')}</button>`:''}<button class="more" data-a="exMenu" aria-label="Options for ${esc(ex.name)}">${icon('more')}</button></div>
+    const ex=exById(it.ex),p=plan(it.ex),cfg=exCfg(it.ex),allDone=it.sets.length&&it.sets.every(s=>s.done);
+    if(allDone&&!it.open){const top=Math.max(...it.sets.map(s=>num(s.w)||0)),tr=Math.max(...it.sets.filter(s=>(num(s.w)||0)===top).map(s=>num(s.r)||0));
+      h+=`<button class="wu donec exdone" data-a="exOpen" data-v="${i}"><span class="ok">${icon('check')}</span><span class="grow"><b>${esc(ex.name)}</b><small>${it.sets.length} sets · top ${fmtW(top)} lb × ${tr}</small></span>${icon('chev','chev')}</button>`;return}
+    h+=`<section class="card ex" data-i="${i}">${foeBanner(it,i,G)}<div class="exh">${tile(ex,1)}<h3>${esc(ex.name)}</h3>${GUIDE[it.ex]?`<button class="more info" data-a="guide" data-v="${esc(it.ex)}" aria-label="How to use ${esc(ex.name)}">${icon('info')}</button>`:''}${allDone?`<button class="link exhide" data-a="exOpen" data-v="${i}">Hide</button>`:''}<button class="more" data-a="exMenu" aria-label="Options for ${esc(ex.name)}">${icon('more')}</button></div>
     <div class="meta"><span class="tag tip">${icon('trend')}${esc(p.tip)}</span><button class="tag note" data-a="noteSheet" data-v="${esc(it.ex)}">${icon('pin')}${cfg.note?esc(cfg.note):'<span class="mute">Add seat setting</span>'}</button><span class="tag">${icon('timer')}${mmss(cfg.rest)}</span></div>
     <div class="cols colh"><span style="text-align:center">Set</span><span>Previous</span><span>lb</span><span>Reps</span><span></span></div>${wRows(it)}`;
     it.sets.forEach((s,j)=>{
@@ -1993,6 +1996,7 @@ document.addEventListener('click',ev=>{
       {const cr=isCrit(A.items[i].ex,s);S.hit={i,t:Date.now(),crit:cr};blip(cr)}
       startRest(exCfg(A.items[i].ex).rest,exById(A.items[i].ex).name);
     }
+    if(A.items[i].sets.every(x=>x.done))A.items[i].open=false;
     saveActive();render();break}
   case 'addSet':{const ss=A.items[i].sets,l=ss[ss.length-1];ss.push({w:l&&l.w||'',r:'',done:false});saveActive();render();break}
   case 'exMenu':{const e=exById(A.items[i].ex);S.menuI=i;sheet(`<h3>${esc(e.name)}</h3><div class="acts" style="margin-top:12px">${GUIDE[A.items[i].ex]?`<button data-a="m" data-v="guide">${icon('info')}How to do it</button>`:''}<button data-a="m" data-v="note">${icon('pin')}Machine notes</button><button data-a="m" data-v="up">${icon('up')}Move up</button><button data-a="m" data-v="down">${icon('down')}Move down</button>${A.items[i].sets.length>1?`<button data-a="m" data-v="rmset">${icon('x')}Remove last set</button>`:''}<button data-a="m" data-v="prog">${icon('trend')}View progress</button><button class="red" data-a="m" data-v="rm">${icon('trash')}Remove exercise</button></div><div class="stack" style="margin-top:10px"><button class="big plain" data-a="close">Cancel</button></div>`);break}
@@ -2019,6 +2023,7 @@ document.addEventListener('click',ev=>{
   case 'wskip':{if(!A)break;A.items[i].wsets=[];saveActive();render();break}
   case 'wuCheck':{if(!S.active)break;const [k,id]=v.split(':');const st=wuState(S.active,k);st.done=st.done.includes(id)?st.done.filter(x=>x!==id):[...st.done,id];st.open=false;saveActive();render();break}
   case 'wuSkip':{if(!S.active)break;const st=wuState(S.active,v);st.skip=!st.skip;saveActive();render();break}
+  case 'exOpen':{if(!S.active)break;const it=S.active.items[+v];if(it){it.open=!it.open;saveActive();render()}break}
   case 'wuOpen':{if(!S.active)break;const st=wuState(S.active,v);st.open=!st.open;saveActive();render();break}
   case 'noteSave':setCfg(S.noteEx,{note:$('#noteT').value.trim()});closeSheet();render();break;
   case 'finish':{

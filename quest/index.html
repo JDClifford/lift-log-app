@@ -216,6 +216,11 @@ main{max-width:720px;margin:0 auto;padding:4px 16px 24px}
 .set.done .chk{background:var(--ok);color:#fff;animation:pop .28s ease}
 @keyframes pop{40%{transform:scale(1.15)}}
 .bad{box-shadow:0 0 0 2px var(--red)!important}
+.bwc{height:42px;border-radius:10px;display:grid;place-items:center;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);border:1.5px dashed var(--line,rgba(127,127,127,.35))}
+button.bwc{width:100%;color:var(--acc);border-style:solid;border-color:var(--acc-soft);background:var(--acc-soft)}
+button.bwc.on{background:var(--acc);color:#fff;border-color:var(--acc);font-size:17px;letter-spacing:0;font-variant-numeric:tabular-nums}
+.set.done .bwc{border-color:transparent;background:transparent;color:var(--ok)}
+.tag.cue{background:var(--acc-soft);color:var(--acc)}
 .addset{width:100%;min-height:42px;margin-top:8px;border-radius:11px;background:var(--fill);font-weight:600;font-size:15px;display:flex;align-items:center;justify-content:center;gap:6px}
 .big{width:100%;min-height:54px;border-radius:15px;font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center;gap:8px}
 .big.acc{background:var(--acc-soft);color:var(--acc)}
@@ -675,8 +680,14 @@ const BUILTIN=[
 ['chest-press','Converging Chest Press','Push'],['shoulder-press','Converging Shoulder Press','Push'],['seated-dip','Seated Dip','Push'],['triceps-ext','Triceps Extension','Push'],['lateral-raise','Lateral Raise','Push'],
 ['lat-pulldown','Diverging Lat Pulldown','Pull'],['low-row','Diverging Low Row','Pull'],['rear-delt-fly','Rear Delt Fly','Pull'],['pec-fly','Pec Fly','Push'],['biceps-curl','Biceps Curl','Pull'],
 ['leg-press','Leg Press','Legs'],['squat','Squat Machine','Legs'],['leg-ext','Leg Extension','Legs'],['leg-curl','Leg Curl','Legs'],['glute-ext','Glute Extension','Legs'],['inner-thigh','Inner Thigh','Legs'],['outer-thigh','Outer Thigh','Legs'],
-['rotary-torso','Rotary Torso','Core and back'],['back-ext','Back Extension','Core and back']
-].map(([id,name,cat])=>({id,name,cat,builtin:true}));
+['rotary-torso','Rotary Torso','Core and back'],['back-ext','Back Extension','Core and back'],
+/* off the machines: body weight only. 'bw' logs reps, 'time' logs seconds held */
+['calf-raise','Calf Raise','Legs',{mode:'bw',lo:12,hi:20,rest:60}],['dead-hang','Dead Hang','Pull',{mode:'time',lo:20,hi:60,rest:90}],['plank','Plank','Core and back',{mode:'time',lo:30,hi:60,rest:60}]
+].map(([id,name,cat,x])=>({id,name,cat,builtin:true,...(x||{})}));
+const exMode=id=>(BUILTIN.find(b=>b.id===id)||{}).mode||'w';
+const sTxt=(id,s,short)=>{const m=exMode(id);return m==='time'?s.r+' s':m==='bw'?s.r+' reps':fmtW(s.w)+(short?'':' lb')+' × '+s.r};
+const sScore=(id,s)=>exMode(id)==='w'?e1rm(s.w,s.r):s.r;
+const bestOf=(id,sets)=>sets.reduce((b,x)=>sScore(id,x)>sScore(id,b)?x:b,sets[0]);
 /* starting weights from John's last Strong sessions (lb, reps); used only until a machine has history here */
 const START={'lat-pulldown':[120,8],'low-row':[100,8],'leg-press':[120,8],'chest-press':[80,6],'seated-dip':[100,6],'leg-curl':[60,6],'outer-thigh':[160,8]};
 /* estimated first weights for the other machines, worked out conservatively from the Strong numbers above (lb) */
@@ -687,12 +698,12 @@ const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturda
 const DEF_RT=[
 ['mon','Chest & shoulders',1,['chest-press','shoulder-press','lateral-raise','triceps-ext']],
 ['tue','Back',2,['lat-pulldown','low-row','rear-delt-fly','biceps-curl']],
-['wed','Legs',3,['leg-press','leg-ext','leg-curl','outer-thigh']],
-['thu','Chest & shoulders B',4,['pec-fly','seated-dip','shoulder-press','lateral-raise']],
-['fri','Back B',5,['low-row','lat-pulldown','rear-delt-fly','biceps-curl']],
-['sat','Legs & arms',6,['squat','leg-curl','biceps-curl','triceps-ext']],
-['sun','Light day',0,['rotary-torso','back-ext']]
-].map(([id,name,day,ex],i)=>({id:'rt_'+id,kind:'rt',name,day,order:i,items:ex.map(e=>({ex:e,sets:3})),builtin:true}));
+['wed','Legs',3,['leg-press','leg-ext','leg-curl','outer-thigh','calf-raise']],
+['thu','Chest & shoulders B',4,['chest-press','pec-fly','seated-dip','lateral-raise']],
+['fri','Back B',5,['low-row','lat-pulldown','rear-delt-fly','dead-hang']],
+['sat','Legs & arms',6,[['leg-press','Feet high and wide on the platform'],'leg-curl','biceps-curl','triceps-ext','calf-raise']],
+['sun','Light day',0,['rotary-torso','back-ext','plank']]
+].map(([id,name,day,ex],i)=>({id:'rt_'+id,kind:'rt',name,day,order:i,items:ex.map(e=>Array.isArray(e)?{ex:e[0],sets:3,cue:e[1]}:{ex:e,sets:3}),builtin:true}));
 const IC={
 info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="1.1" fill="currentColor" stroke="none"/>',
 plus:'<path d="M12 5v14M5 12h14"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',more:'<circle cx="5.5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="18.5" cy="12" r="1.2" fill="currentColor"/>',
@@ -704,7 +715,7 @@ trophy:'<path d="M7.5 4.5h9v5a4.5 4.5 0 01-9 0v-5zM7.5 6.5H4.5a3 3 0 003 3.5M16.
 edit:'<path d="M4.5 19.5h4l10-10-4-4-10 10v4zM13 7l4 4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',flame:'<path d="M12 21c-4 0-6.5-2.6-6.5-6.2 0-3.4 2.6-5.3 3.6-8.3.6 2 1.8 3 2.9 3.4.3-2.7 1.6-5 3.5-6.4-.3 2.4.6 4.3 2 6 1.3 1.6 1.5 3 1.5 4.4C19 17.9 16 21 12 21z"/>'};
 const icon=(n,c)=>`<svg class="i${c?' '+c:''}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 const LS='millcrawl.v1';
-const BUILD='Dec 17, 10:30 PM';
+const BUILD='Dec 17, 6:45 AM';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -781,7 +792,12 @@ function strengthHistory(exId){
 function settings(){return {rest:90,...(docs.get('settings')||{})}}
 function exCfg(id){const e=exById(id);return {lo:e.lo||8,hi:e.hi||12,step:e.step||10,rest:e.rest||settings().rest,note:e.note||''}}
 function plan(exId){
-  const h=strengthHistory(exId),cfg=exCfg(exId);
+  const h=strengthHistory(exId),cfg=exCfg(exId),md=exMode(exId);
+  if(md!=='w'){const u=md==='time'?' s':' reps',stp=md==='time'?5:1;
+    if(!h.length)return {prev:[],w:0,r:cfg.lo,tip:md==='time'?'First time: hold as long as you can, aim for '+cfg.lo+'–'+cfg.hi+' s':'First time: aim for '+cfg.lo+'–'+cfg.hi+' reps'};
+    const prev=h[0].sets,b=Math.max(...prev.map(x=>x.r));
+    if(prev.every(x=>x.r>=cfg.hi))return {prev,w:0,r:b+stp,tip:md==='time'?'All holds past '+cfg.hi+' s. Keep adding 5 seconds':'All sets hit '+cfg.hi+'. Slow down and pause at the top'};
+    return {prev,w:0,r:b+stp,tip:'Beat '+b+u+(md==='time'?' by 5 seconds':' by a rep')}}
   /* weekly review targets win until the machine is logged after they were set */
   const tg=docs.get('targets'),tt=tg&&tg.set&&tg.set[exId];
   if(tt&&+tt.w>0&&+tt.r>0&&(!h.length||h[0].t<tg.at))return {prev:h.length?h[0].sets:[],w:+tt.w,r:+tt.r,tip:"This week's target: "+fmtW(+tt.w)+' × '+(+tt.r)+(tt.why?'. '+String(tt.why).slice(0,140):'')};
@@ -814,6 +830,19 @@ function migrateLegs(){
   }
   try{localStorage.setItem(LS+'.mig.legs2','1')}catch(e){}
 }
+/* one-time: Dec 17 plan update. Thu chest press for the 2nd shoulder press, Fri dead hang for curls,
+   Sat leg press (feet high and wide) for squat, calf raises Wed and Sat, plank Sun. Saved copies are rebuilt
+   with their set counts; a workout in progress is never touched */
+function migratePlan3(){
+  if(mode==='loading')return;
+  try{if(localStorage.getItem(LS+'.mig.plan3'))return}catch(e){}
+  for(const id of ['rt_wed','rt_thu','rt_fri','rt_sat','rt_sun']){
+    const r=docs.get(id);if(!r||r.deleted)continue;
+    const old=r.items||[],items=DEF_RT.find(d=>d.id===id).items.map(d=>{const o=old.find(x=>x.ex===d.ex);return {ex:d.ex,sets:(o&&o.sets)||d.sets,...(d.cue?{cue:d.cue}:{})}});
+    if(JSON.stringify(items)!==JSON.stringify(old))put(id,{...r,items});
+  }
+  try{localStorage.setItem(LS+'.mig.plan3','1')}catch(e){}
+}
 /* one-time, his ask Dec 16 at the gym: add Leg Extension to that night's open Wednesday workout. Adds only; nothing logged is touched */
 function addLegExtTonight(){
   if(mode==='loading')return;
@@ -828,7 +857,7 @@ function onData(first){
   const a=docs.get('active');
   if(!S.active&&a&&a.items){S.active=clone(a)}
   if(!a&&S.active&&mode==='db'&&!pending.active&&S.view!=='workout'){S.active=null}
-  migrateLegs();addLegExtTonight();
+  migrateLegs();addLegExtTonight();migratePlan3();
   if(S.view==='workout'&&!first&&document.activeElement&&document.activeElement.tagName==='INPUT')return;
   render();
 }
@@ -901,16 +930,17 @@ function vWorkout(){
   h+=wuCard(a,'warm');
   a.items.forEach((it,i)=>{
     const ex=exById(it.ex),p=plan(it.ex),cfg=exCfg(it.ex),allDone=it.sets.length&&it.sets.every(s=>s.done);
-    if(allDone&&!it.open){const top=Math.max(...it.sets.map(s=>num(s.w)||0)),tr=Math.max(...it.sets.filter(s=>(num(s.w)||0)===top).map(s=>num(s.r)||0));
-      h+=`<button class="wu donec exdone" data-a="exOpen" data-v="${i}"><span class="ok">${icon('check')}</span><span class="grow"><b>${esc(ex.name)}</b><small>${it.sets.length} sets · top ${fmtW(top)} lb × ${tr}</small></span>${icon('chev','chev')}</button>`;return}
+    const md=exMode(it.ex);
+    if(allDone&&!it.open){const bs=bestOf(it.ex,it.sets.map(s=>({w:num(s.w)||0,r:num(s.r)||0})));
+      h+=`<button class="wu donec exdone" data-a="exOpen" data-v="${i}"><span class="ok">${icon('check')}</span><span class="grow"><b>${esc(ex.name)}</b><small>${it.sets.length} sets · ${md==='w'?'top':'best'} ${sTxt(it.ex,bs)}</small></span>${icon('chev','chev')}</button>`;return}
     h+=`<section class="card ex" data-i="${i}">${foeBanner(it,i,G)}<div class="exh">${tile(ex,1)}<h3>${esc(ex.name)}</h3>${GUIDE[it.ex]?`<button class="more info" data-a="guide" data-v="${esc(it.ex)}" aria-label="How to use ${esc(ex.name)}">${icon('info')}</button>`:''}${allDone?`<button class="link exhide" data-a="exOpen" data-v="${i}">Hide</button>`:''}<button class="more" data-a="exMenu" aria-label="Options for ${esc(ex.name)}">${icon('more')}</button></div>
-    <div class="meta"><span class="tag tip">${icon('trend')}${esc(p.tip)}</span><button class="tag note" data-a="noteSheet" data-v="${esc(it.ex)}">${icon('pin')}${cfg.note?esc(cfg.note):'<span class="mute">Add seat setting</span>'}</button><span class="tag">${icon('timer')}${mmss(cfg.rest)}</span></div>
-    <div class="cols colh"><span style="text-align:center">Set</span><span>Previous</span><span>lb</span><span>Reps</span><span></span></div>${wRows(it)}`;
+    <div class="meta"><span class="tag tip">${icon('trend')}${esc(p.tip)}</span><button class="tag note" data-a="noteSheet" data-v="${esc(it.ex)}">${icon('pin')}${cfg.note?esc(cfg.note):'<span class="mute">Add seat setting</span>'}</button><span class="tag">${icon('timer')}${mmss(cfg.rest)}</span>${it.cue?`<span class="tag cue">${icon('bolt')}${esc(it.cue)}</span>`:''}</div>
+    <div class="cols colh"><span style="text-align:center">Set</span><span>Previous</span><span>${md==='w'?'lb':''}</span><span>${md==='time'?'Sec':'Reps'}</span><span></span></div>${wRows(it)}`;
     it.sets.forEach((s,j)=>{
       const pv=p.prev[j],phW=p.w!=null?fmtW(p.w):'',phR=p.r!=null?p.r:'';
-      h+=`<div class="cols set${s.done?' done':''}" data-s="${j}"><span class="n">${j+1}</span><span class="prev num">${pv?fmtW(pv.w)+' lb × '+pv.r:'—'}</span>
-      <input inputmode="decimal" enterkeyhint="next" data-f="w" aria-label="Set ${j+1} weight" value="${esc(s.w)}" placeholder="${phW}">
-      <input inputmode="numeric" enterkeyhint="done" data-f="r" aria-label="Set ${j+1} reps" value="${esc(s.r)}" placeholder="${phR}">
+      h+=`<div class="cols set${s.done?' done':''}" data-s="${j}"><span class="n">${j+1}</span><span class="prev num">${pv?sTxt(it.ex,pv):'—'}</span>
+      ${md==='w'?`<input inputmode="decimal" enterkeyhint="next" data-f="w" aria-label="Set ${j+1} weight" value="${esc(s.w)}" placeholder="${phW}">`:md==='time'&&!s.done?`<button class="bwc${S.hold&&S.hold.i===i&&S.hold.j===j?' on':''}" data-a="holdT" aria-label="Time set ${j+1}">${S.hold&&S.hold.i===i&&S.hold.j===j?Math.floor((Date.now()-S.hold.t0)/1000)+' s':icon('timer')+'Time'}</button>`:`<span class="bwc">${md==='time'?'Hold':'Body'}</span>`}
+      <input inputmode="numeric" enterkeyhint="done" data-f="r" aria-label="Set ${j+1} ${md==='time'?'seconds':'reps'}" value="${esc(s.r)}" placeholder="${phR}">
       <button class="chk" data-a="check" aria-label="Mark set ${j+1} done" aria-pressed="${!!s.done}">${icon('check')}</button></div>`;
     });
     h+=`<button class="addset" data-a="addSet">${icon('plus')}Add set</button></section>`;
@@ -938,11 +968,11 @@ function vHistory(){
     h+=`<div class="card hcard"><button style="width:100%;text-align:start" data-a="openWo" data-v="${esc(w.id)}" aria-expanded="${open}"><div class="top"><span class="tile" style="background:${cardio?'var(--blue)':'var(--acc)'}">${icon(cardio?'wave':'dumb')}</span><div style="flex:1"><h4>${esc(w.name)}</h4><div class="when">${day(w.start)} · ${clock(w.start)}</div></div>${icon(open?'down':'chev','chev')}</div>`;
     if(cardio)h+=`<div class="trio">${rowSum(w.cardio).map((x,i)=>`<div>${icon(['wave','clock','bolt'][i])}${esc(x)}</div>`).join('')}</div>`;
     else{if(w.feel||w.note)h+=`<p class="feelln">${w.feel?`<span class="feelb ${esc(w.feel)}">${esc(feelName(w.feel))}</span>`:''}${w.note?`<span>${esc(w.note)}</span>`:''}</p>`;h+=`<div class="trio"><div>${icon('clock')}${w.end?hms((w.end-w.start)/1000):'—'}</div><div>${icon('stack')}${setsOf(w)} sets</div><div>${icon('dumb')}${kfmt(volOf(w))} lb</div></div>`;
-      for(const it of w.items||[]){const best=it.sets.reduce((b,s)=>e1rm(s.w,s.r)>e1rm(b.w,b.r)?s:b,it.sets[0]);h+=`<div class="hl"><span>${it.sets.length} × ${esc(exById(it.ex).name)}</span><span class="num">${fmtW(best.w)} × ${best.r}</span></div>`}}
+      for(const it of w.items||[]){const best=bestOf(it.ex,it.sets);h+=`<div class="hl"><span>${it.sets.length} × ${esc(exById(it.ex).name)}</span><span class="num">${sTxt(it.ex,best,1)}</span></div>`}}
     h+='</button>';
     if(open){
       if(cardio){const c=w.cardio||{};if(c.cal||c.notes)h+=`<p class="sets">${c.cal?esc(c.cal)+' cal. ':''}${esc(c.notes||'')}</p>`}
-      else for(const it of w.items||[])h+=`<p class="sets"><b style="color:var(--ink)">${esc(exById(it.ex).name)}</b><br>${it.sets.map((s,k)=>`${k+1}: ${fmtW(s.w)} lb × ${s.r}`).join(' · ')}</p>`;
+      else for(const it of w.items||[])h+=`<p class="sets"><b style="color:var(--ink)">${esc(exById(it.ex).name)}</b><br>${it.sets.map((s,k)=>`${k+1}: ${sTxt(it.ex,s)}`).join(' · ')}</p>`;
       h+=`<div class="stack" style="margin-top:12px">${cardio?'':`<button class="big plain" style="min-height:46px" data-a="feelEdit" data-v="${esc(w.id)}">${icon('edit')}${w.feel||w.note?'Edit how it felt':'Add how it felt'}</button>`}<button class="big red" style="background:var(--fill);min-height:46px" data-a="delWo" data-v="${esc(w.id)}">${icon('trash')}Delete workout</button></div>`;
     }
     h+='</div>';
@@ -950,7 +980,7 @@ function vHistory(){
   return h+'</div>'+dataCard();
 }
 
-function lastLine(exId){const h=strengthHistory(exId);if(!h.length)return 'Not logged yet';const top=h[0].sets.reduce((b,s)=>s.w>b.w||(s.w===b.w&&s.r>b.r)?s:b);return fmtW(top.w)+' lb × '+top.r+' · '+ago(h[0].t)}
+function lastLine(exId){const h=strengthHistory(exId);if(!h.length)return 'Not logged yet';const top=exMode(exId)==='w'?h[0].sets.reduce((b,s)=>s.w>b.w||(s.w===b.w&&s.r>b.r)?s:b):bestOf(exId,h[0].sets);return sTxt(exId,top)+' · '+ago(h[0].t)}
 function vExercises(){
   topbar('Gains');
   const q=S.q.toLowerCase(),rows=workouts().filter(w=>w.type==='cardio');
@@ -971,7 +1001,13 @@ function vEx(){
   const e=exById(S.exId),cfg=exCfg(e.id),hist=strengthHistory(e.id);
   topbar(e.name,backBtn('exercises','Progress'));
   let h=`<div style="display:flex;align-items:center;gap:12px;margin:6px 4px 16px">${tile(e)}<div><h1 class="lt" style="font-size:26px;margin:0">${esc(e.name)}</h1><div class="mute" style="font-size:14px;font-weight:500">${esc(e.cat||'Other')}</div></div></div>`;
-  if(hist.length){
+  const md=exMode(e.id);
+  if(hist.length&&md!=='w'){
+    const u=md==='time'?'s':'reps',ser=hist.slice().reverse().map(x=>({t:x.t,v:Math.max(...x.sets.map(s=>s.r))})),all=Math.max(...ser.map(p=>p.v));
+    h+=`<div class="stats"><div class="card stat"><small>${icon('trophy')}${md==='time'?'Longest hold':'Most reps'}</small><b class="num">${all}<em>${u}</em></b></div><div class="card stat"><small>${icon('stack')}Sessions</small><b class="num">${hist.length}</b></div></div>`;
+    charts.ex={pts:ser,unit:u};const lastV=ser[ser.length-1].v,diff=lastV-ser[0].v;
+    h+=`<div class="card chartc"><div class="big-v num">${lastV}<em> ${u}</em></div><p class="cap">${md==='time'?'Longest hold':'Best set'}, last session${ser.length>1?` · ${diff>=0?'+':'−'}${Math.abs(diff)} since ${shortDay(ser[0].t)}`:''}</p><svg class="chart" data-chart="ex" role="img" aria-label="Best set by session"></svg></div>`;
+  }else if(hist.length){
     let heavy=0,best=0,bestS=null;
     for(const x of hist)for(const s of x.sets){heavy=Math.max(heavy,s.w);const v=e1rm(s.w,s.r);if(v>best){best=v;bestS=s}}
     h+=`<div class="stats"><div class="card stat"><small>${icon('trophy')}Heaviest</small><b class="num">${fmtW(heavy)}<em>lb</em></b></div><div class="card stat"><small>${icon('flame')}Best set</small><b class="num">${fmtW(bestS.w)}<em>× ${bestS.r}</em></b></div><div class="card stat"><small>${icon('trend')}Est. 1-rep max</small><b class="num">${Math.round(best)}<em>lb</em></b></div><div class="card stat"><small>${icon('stack')}Sessions</small><b class="num">${hist.length}</b></div></div>`;
@@ -984,11 +1020,11 @@ function vEx(){
   if(GUIDE[e.id])h+=`<div class="gl">How to do it</div><div class="card" style="padding:12px 14px 16px">${guideHtml(e.id)}</div>`;
   h+=`<div class="gl">Machine settings</div><div class="form"><div class="fr ta"><textarea id="cfgNote" data-cfg="note" placeholder="Seat 4, back pad 2, handles wide" aria-label="Machine notes">${esc(cfg.note)}</textarea></div></div>
   <div class="gl">Targets</div><div class="form">
-  <div class="fr"><label for="cfgLo">Reps from</label><input id="cfgLo" data-cfg="lo" inputmode="numeric" value="${cfg.lo}"></div>
-  <div class="fr"><label for="cfgHi">Reps to</label><input id="cfgHi" data-cfg="hi" inputmode="numeric" value="${cfg.hi}"></div>
-  <div class="fr"><label for="cfgStep">One plate</label><input id="cfgStep" data-cfg="step" inputmode="decimal" value="${cfg.step}"><span class="u">lb</span></div>
+  <div class="fr"><label for="cfgLo">${md==='time'?'Seconds':'Reps'} from</label><input id="cfgLo" data-cfg="lo" inputmode="numeric" value="${cfg.lo}"></div>
+  <div class="fr"><label for="cfgHi">${md==='time'?'Seconds':'Reps'} to</label><input id="cfgHi" data-cfg="hi" inputmode="numeric" value="${cfg.hi}"></div>
+  ${md==='w'?`<div class="fr"><label for="cfgStep">One plate</label><input id="cfgStep" data-cfg="step" inputmode="decimal" value="${cfg.step}"><span class="u">lb</span></div>`:''}
   <div class="fr"><label for="cfgRest">Rest timer</label><input id="cfgRest" data-cfg="rest" inputmode="numeric" value="${cfg.rest}"><span class="u">sec</span></div></div>`;
-  if(hist.length){h+='<div class="gl">Sessions</div><div class="group">';for(const x of hist)h+=`<div class="cell nt" style="align-items:flex-start"><span class="grow"><span class="t1">${day(x.t)}</span><span class="sets num">${x.sets.map(s=>fmtW(s.w)+' × '+s.r).join('  ·  ')}</span></span></div>`;h+='</div>'}
+  if(hist.length){h+='<div class="gl">Sessions</div><div class="group">';for(const x of hist)h+=`<div class="cell nt" style="align-items:flex-start"><span class="grow"><span class="t1">${day(x.t)}</span><span class="sets num">${x.sets.map(s=>sTxt(e.id,s,1)).join('  ·  ')}</span></span></div>`;h+='</div>'}
   if(!e.builtin)h+=`<div class="stack" style="margin-top:18px"><button class="big plain red" data-a="delEx">${icon('trash')}Delete exercise</button></div>`;
   return h;
 }
@@ -1155,13 +1191,39 @@ const GUIDE={
  mistakes:['Twisting fast and swinging.','Going heavy. Light weight and slow turns work best.']}
 };
 
+const M_STEP='<rect x="74" y="138" width="56" height="14" rx="2"/><line x1="112" y1="56" x2="112" y2="138"/>'+M_FLOOR;
+const M_BAR='<line x1="24" y1="12" x2="136" y2="12" stroke-width="4"/><line x1="24" y1="12" x2="24" y2="152"/><line x1="136" y1="12" x2="136" y2="152"/>'+M_FLOOR;
+Object.assign(GUIDE,{
+'calf-raise':{view:'Side view',machine:M_STEP,labels:['Heels down','Up on toes'],
+ a:{head:P(82,34),lines:[[P(82,48),P(82,92)],[P(82,92),P(82,116),P(80,134),P(90,140)],[P(80,134),P(70,146)],[P(82,52),P(96,70),P(110,74)]],dots:[P(90,140)]},
+ b:{head:P(82,24),lines:[[P(82,38),P(82,82)],[P(82,82),P(82,106),P(82,126),P(90,138)],[P(82,126),P(76,132)],[P(82,42),P(96,62),P(110,64)]],dots:[P(90,138)]},
+ muscles:'Calves',dose:'3 sets of 12 to 20 reps. Body weight only. Go slow and pause at the top.',
+ setup:['Stand on the edge of a step or the bottom of a stair, balls of your feet on the edge.','Hold a rail or the machine frame for balance, not for lifting.'],
+ form:['Let your heels sink below the step until you feel a stretch.','Rise up onto your toes as high as you can and pause for a second.','Lower slowly back into the stretch. That is one rep.'],
+ mistakes:['Bouncing at the bottom.','Bending your knees to push up.','Rushing the reps. Slow reps do the work.']},
+'dead-hang':{view:'Front view',machine:M_BAR,labels:['Grip the bar','Hang'],
+ a:frontBody(P(62,34),P(60,12),[[FRONT.Lh,P(68,124),P(66,150)],[FRONT.Rh,P(92,124),P(94,150)]]),
+ b:frontBody(P(62,34),P(60,12),[[FRONT.Lh,P(70,122),P(62,138)],[FRONT.Rh,P(90,122),P(98,138)]]),
+ muscles:'Grip, forearms, lats. Also stretches your back and shoulders',dose:'3 holds, as long as you can. Stop when your grip starts to slip.',
+ setup:['Use the lat pulldown bar or any sturdy pull-up bar you can reach from the floor or a step.','Grip it overhead with your palms facing away, hands a little wider than your shoulders.'],
+ form:['Bend your knees or lift your feet so you hang with your full weight.','Keep your arms straight and let your shoulders stretch, but keep a little tension so they don\'t sag fully.','Breathe slowly. Tap Time to start the clock, and tap it again when you let go.'],
+ mistakes:['Dropping off the bar. Step down to the floor or the step instead.','Swinging or kicking your legs.','Holding your breath.']},
+'plank':{view:'Side view',machine:M_FLOOR,labels:['Knees down','Hold'],
+ a:{head:P(130,116),lines:[[P(118,124),P(78,134)],[P(78,134),P(56,150),P(30,150)],[P(118,124),P(118,150),P(136,150)]],dots:[P(118,150)]},
+ b:{head:P(130,118),lines:[[P(118,126),P(76,130)],[P(76,130),P(28,148)],[P(118,126),P(118,150),P(136,150)]],dots:[P(118,150)]},
+ muscles:'Abs and the whole front of your core',dose:'3 holds of 30 to 60 seconds. Stop when your hips start to sag.',
+ setup:['Put a mat down. Set your elbows right under your shoulders, forearms flat.','Start on your knees, then step your feet back one at a time.'],
+ form:['Make a straight line from your head to your heels.','Squeeze your glutes and pull your belly button in.','Breathe slowly. Tap Time to start the clock, and tap it again when you stop.'],
+ mistakes:['Hips sagging toward the floor.','Hips piked up high.','Looking up and straining your neck.']}
+});
 
 /* ---------- warm-up sets (W): not counted in volume, progress or the plate-up rule ---------- */
 const MUSC={'chest-press':['chest','shoulders','triceps'],'shoulder-press':['shoulders','triceps'],'seated-dip':['triceps','chest'],'triceps-ext':['triceps'],'lateral-raise':['shoulders'],'pec-fly':['chest'],
 'lat-pulldown':['back','biceps'],'low-row':['back','biceps','reardelt'],'rear-delt-fly':['reardelt','back'],'biceps-curl':['biceps'],
-'leg-press':['quads','glutes'],'squat':['quads','glutes'],'leg-ext':['quads'],'leg-curl':['hams'],'glute-ext':['glutes','hams'],'inner-thigh':['adductors'],'outer-thigh':['abductors'],'rotary-torso':['core'],'back-ext':['lowback','glutes']};
+'leg-press':['quads','glutes'],'squat':['quads','glutes'],'leg-ext':['quads'],'leg-curl':['hams'],'glute-ext':['glutes','hams'],'inner-thigh':['adductors'],'outer-thigh':['abductors'],'rotary-torso':['core'],'back-ext':['lowback','glutes'],'calf-raise':['calves'],'dead-hang':['grip','back'],'plank':['core']};
 function muscles(id){return MUSC[id]||['group:'+(exById(id).cat||'Other')]}
 function warmPlanFor(items,idx){
+  if(exMode(items[idx].ex)!=='w')return [];
   if(idx===0)return [{p:.5,r:10},{p:.75,r:5}];
   const hit=new Set(items.slice(0,idx).flatMap(it=>muscles(it.ex)));
   return hit.has(muscles(items[idx].ex)[0])?[]:[{p:.5,r:8}];
@@ -1264,7 +1326,7 @@ function guideHtml(id){
   <div class="gsec"><b>${icon('pin')}Set up</b><ol>${g.setup.map(t=>`<li>${esc(t)}</li>`).join('')}</ol></div>
   <div class="gsec"><b>${icon('check')}How to do it</b><ol>${g.form.map(t=>`<li>${esc(t)}</li>`).join('')}</ol></div>
   <div class="gsec warn"><b>${icon('x')}Avoid</b><ul>${g.mistakes.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>
-  <p class="gview">3 sets of 8 to 12 reps. Stop each set with 1 or 2 reps left in you.</p></div>`;
+  <p class="gview">${esc(g.dose||'3 sets of 8 to 12 reps. Stop each set with 1 or 2 reps left in you.')}</p></div>`;
 }
 function guideSheet(id){const e=exById(id);sheet(`<div style="display:flex;align-items:center;gap:12px;margin:0 4px 12px">${tile(e,1)}<h3 style="margin:0">${esc(e.name)}</h3></div>${guideHtml(id)}<div class="stack" style="margin-top:14px"><button class="big pri" data-a="close">Got it</button></div>`)}
 
@@ -1348,21 +1410,21 @@ window.addEventListener('scroll',onScroll,{passive:true});
 function startWorkout(r){
   closeSheet();
   if(S.active){confirmSheet('A workout is already going','Finish or cancel '+S.active.name+' first.','Go to it',()=>{S.tab='workout';S.view='workout';render()});return}
-  S.active={kind:'active',type:'strength',name:r?r.name:'Workout',routine:r?r.id:null,start:Date.now(),items:r?r.items.map(i=>({ex:i.ex,sets:Array.from({length:i.sets||3},()=>({w:'',r:'',done:false}))})):[]};
+  S.active={kind:'active',type:'strength',name:r?r.name:'Workout',routine:r?r.id:null,start:Date.now(),items:r?r.items.map(i=>({ex:i.ex,...(i.cue?{cue:i.cue}:{}),sets:Array.from({length:i.sets||3},()=>({w:'',r:'',done:false}))})):[]};
   addWarmSets(S.active);saveActive();S.tab='workout';S.view='workout';render();window.scrollTo(0,0);
 }
 function finishWorkout(){
   const a=S.active,items=[];
   for(const it of a.items){const sets=it.sets.filter(s=>s.done&&num(s.w)!=null&&num(s.r)!=null).map(s=>({w:num(s.w),r:Math.round(num(s.r))}));if(sets.length)items.push({ex:it.ex,sets})}
   const prs=[];
-  for(const it of items){const prev=strengthHistory(it.ex);const old=Math.max(0,...prev.flatMap(x=>x.sets.map(s=>e1rm(s.w,s.r))));const b=it.sets.reduce((m,s)=>e1rm(s.w,s.r)>e1rm(m.w,m.r)?s:m);if(prev.length&&e1rm(b.w,b.r)>old+.01)prs.push([exById(it.ex),b])}
+  for(const it of items){const prev=strengthHistory(it.ex);const old=Math.max(0,...prev.flatMap(x=>x.sets.map(s=>sScore(it.ex,s))));const b=bestOf(it.ex,it.sets);if(prev.length&&sScore(it.ex,b)>old+.01)prs.push([exById(it.ex),b])}
   const id='wo_'+a.start,w={kind:'wo',type:'strength',name:a.name||'Workout',routine:a.routine||null,start:a.start,end:Date.now(),items,warmups:a.items.map(it=>({ex:it.ex,sets:(it.wsets||[]).filter(x=>x.done&&num(x.w)!=null).map(x=>({w:num(x.w),r:Math.round(num(x.r)||x.t)}))})).filter(x=>x.sets.length),...(a.warm?{warm:{done:a.warm.done,skip:!!a.warm.skip}}:{}),...(a.cool?{cool:{done:a.cool.done,skip:!!a.cool.skip}}:{})};
   put(id,w);put('active',null);S.active=null;stopRest();
   S.view='start';render();window.scrollTo(0,0);
   sheet(`<h3 class="center">Crawl complete</h3><p class="d center">${esc(w.name)} · ${day(w.start)}</p>
   <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="card stat"><small>${icon('clock')}Time</small><b class="num">${hms((w.end-w.start)/1000)}</b></div><div class="card stat"><small>${icon('stack')}Sets</small><b class="num">${setsOf(w)}</b></div><div class="card stat"><small>${icon('dumb')}Volume</small><b class="num">${kfmt(volOf(w))}</b></div></div>
   ${xpBlock(id)}
-  ${prs.length?`<div class="gl">New bests</div><div class="group">${prs.map(([e,b])=>`<div class="cell">${tile(e,1)}<span class="grow"><span class="t1">${esc(e.name)}</span><span class="t2 num">${fmtW(b.w)} lb × ${b.r}</span></span><span class="badge">PR</span></div>`).join('')}</div>`:''}
+  ${prs.length?`<div class="gl">New bests</div><div class="group">${prs.map(([e,b])=>`<div class="cell">${tile(e,1)}<span class="grow"><span class="t1">${esc(e.name)}</span><span class="t2 num">${sTxt(e.id,b)}</span></span><span class="badge">PR</span></div>`).join('')}</div>`:''}
   ${feelBlock(id)}
   <div class="stack" style="margin-top:16px"><button class="big pri" data-a="feelSave" data-v="${esc(id)}">Done</button></div>`);
 }
@@ -1683,7 +1745,10 @@ const FOES={
 'inner-thigh':['Bobbin Slime','slime',['#d87aa0','#9a4a6c','#f4b4cc','#0b0910']],
 'outer-thigh':['Shuttle Brute','brute',['#5a6ab0','#3a467a','#8a9ae0','#ffd23a']],
 'rotary-torso':['Wheel Spirit','wheel',['#3fa68a','#256c58','#8fe0c8','#ff5a36']],
-'back-ext':['Cog Spirit','wheel',['#b08a3a','#765a22','#e0c070','#3fa6ff']]};
+'back-ext':['Cog Spirit','wheel',['#b08a3a','#765a22','#e0c070','#3fa6ff']],
+'calf-raise':['Step Slime','slime',['#4a9ac8','#2e6488','#90d0f0','#0b0910']],
+'dead-hang':['Rafter Wraith','wraith',['#7a6ab0','#4e4478','#b4a8e8','#ffd23a']],
+'plank':['Plank Golem','golem',['#9a7a5a','#6a523a','#c8aa88','#3fd6b4']]};
 const STRAY=['Stray Slime','slime',['#8a8aa0','#5a5a6e','#c0c0d4','#0b0910']];
 const foeOf=id=>FOES[id]||STRAY;
 /* the mill: areas you reach by showing up (days you trained) */
@@ -1982,22 +2047,28 @@ document.addEventListener('click',ev=>{
   case 'rtMv':if(i>0){const it=S.rt.items.splice(i,1)[0];S.rt.items.splice(i-1,0,it);render()}break;
   case 'rtRm':S.rt.items.splice(i,1);render();break;
   case 'rtCancel':S.view='start';S.tab='workout';render();break;
-  case 'rtSave':{const r=S.rt;r.name=$('#rtName').value.trim()||'Routine';const rts=routines();const ord=r.isNew?(Math.max(-1,...rts.map(x=>x.order??0))+1):(r.order??0);put(r.id,{kind:'rt',name:r.name,order:ord,...(r.day!=null?{day:r.day}:{}),items:r.items.map(x=>({ex:x.ex,sets:x.sets}))});S.view='start';render();break}
+  case 'rtSave':{const r=S.rt;r.name=$('#rtName').value.trim()||'Routine';const rts=routines();const ord=r.isNew?(Math.max(-1,...rts.map(x=>x.order??0))+1):(r.order??0);put(r.id,{kind:'rt',name:r.name,order:ord,...(r.day!=null?{day:r.day}:{}),items:r.items.map(x=>({ex:x.ex,sets:x.sets,...(x.cue?{cue:x.cue}:{})}))});S.view='start';render();break}
   case 'rtDel':confirmSheet('Delete '+(S.rt.name||'this routine')+'?','Past workouts stay in your history.','Delete',()=>{put(S.rt.id,{kind:'rt',deleted:true,name:S.rt.name,items:[]});S.view='start';render()},1);break;
   case 'check':{
     audio();const s=A.items[i].sets[j];
     if(s.done){s.done=false}else{
-      const ins=row.querySelectorAll('input');
-      if(s.w===''&&ins[0].placeholder)s.w=ins[0].placeholder;
-      if(s.r===''&&ins[1].placeholder)s.r=ins[1].placeholder;
-      if(num(s.w)==null){ins[0].classList.add('bad');ins[0].focus();break}
-      if(num(s.r)==null){ins[1].classList.add('bad');ins[1].focus();break}
+      const iw=row.querySelector('[data-f=w]'),ir=row.querySelector('[data-f=r]');
+      if(!iw)s.w=0;
+      if(iw&&s.w===''&&iw.placeholder)s.w=iw.placeholder;
+      if(s.r===''&&ir.placeholder)s.r=ir.placeholder;
+      if(num(s.w)==null){iw.classList.add('bad');iw.focus();break}
+      if(num(s.r)==null){ir.classList.add('bad');ir.focus();break}
       s.done=true;try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
       {const cr=isCrit(A.items[i].ex,s);S.hit={i,t:Date.now(),crit:cr};blip(cr)}
       startRest(exCfg(A.items[i].ex).rest,exById(A.items[i].ex).name);
     }
     if(A.items[i].sets.every(x=>x.done))A.items[i].open=false;
     saveActive();render();break}
+  case 'holdT':{if(!A||i<0||j<0)break;audio();
+    if(S.hold&&S.hold.i===i&&S.hold.j===j){const secs=Math.round((Date.now()-S.hold.t0)/1000);clearInterval(S.hold.iv);S.hold=null;if(secs>0){A.items[i].sets[j].r=secs;saveActive()}render();break}
+    if(S.hold)clearInterval(S.hold.iv);
+    S.hold={i,j,t0:Date.now(),iv:setInterval(()=>{const el=document.querySelector(`section.ex[data-i="${i}"] .set[data-s="${j}"] button.bwc`);if(!S.hold||!el){if(S.hold)clearInterval(S.hold.iv);S.hold=null;return}el.textContent=Math.floor((Date.now()-S.hold.t0)/1000)+' s'},250)};
+    try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}render();break}
   case 'addSet':{const ss=A.items[i].sets,l=ss[ss.length-1];ss.push({w:l&&l.w||'',r:'',done:false});saveActive();render();break}
   case 'exMenu':{const e=exById(A.items[i].ex);S.menuI=i;sheet(`<h3>${esc(e.name)}</h3><div class="acts" style="margin-top:12px">${GUIDE[A.items[i].ex]?`<button data-a="m" data-v="guide">${icon('info')}How to do it</button>`:''}<button data-a="m" data-v="note">${icon('pin')}Machine notes</button><button data-a="m" data-v="up">${icon('up')}Move up</button><button data-a="m" data-v="down">${icon('down')}Move down</button>${A.items[i].sets.length>1?`<button data-a="m" data-v="rmset">${icon('x')}Remove last set</button>`:''}<button data-a="m" data-v="prog">${icon('trend')}View progress</button><button class="red" data-a="m" data-v="rm">${icon('trash')}Remove exercise</button></div><div class="stack" style="margin-top:10px"><button class="big plain" data-a="close">Cancel</button></div>`);break}
   case 'm':{const k=S.menuI,it=A.items[k];closeSheet();

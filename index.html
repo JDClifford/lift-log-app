@@ -440,11 +440,11 @@ const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturda
 const DEF_RT=[
 ['mon','Chest & shoulders',1,['chest-press','shoulder-press','lateral-raise','triceps-ext']],
 ['tue','Back',2,['lat-pulldown','low-row','rear-delt-fly','biceps-curl']],
-['wed','Legs',3,['leg-press','leg-curl','back-ext','outer-thigh']],
+['wed','Legs',3,['leg-press','leg-ext','leg-curl','outer-thigh']],
 ['thu','Chest & shoulders B',4,['pec-fly','seated-dip','shoulder-press','lateral-raise']],
 ['fri','Back B',5,['low-row','lat-pulldown','rear-delt-fly','biceps-curl']],
 ['sat','Legs & arms',6,['squat','leg-curl','biceps-curl','triceps-ext']],
-['sun','Light day',0,['rotary-torso']]
+['sun','Light day',0,['rotary-torso','back-ext']]
 ].map(([id,name,day,ex],i)=>({id:'rt_'+id,kind:'rt',name,day,order:i,items:ex.map(e=>({ex:e,sets:3})),builtin:true}));
 const IC={
 info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="1.1" fill="currentColor" stroke="none"/>',
@@ -457,7 +457,7 @@ trophy:'<path d="M7.5 4.5h9v5a4.5 4.5 0 01-9 0v-5zM7.5 6.5H4.5a3 3 0 003 3.5M16.
 edit:'<path d="M4.5 19.5h4l10-10-4-4-10 10v4zM13 7l4 4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',flame:'<path d="M12 21c-4 0-6.5-2.6-6.5-6.2 0-3.4 2.6-5.3 3.6-8.3.6 2 1.8 3 2.9 3.4.3-2.7 1.6-5 3.5-6.4-.3 2.4.6 4.3 2 6 1.3 1.6 1.5 3 1.5 4.4C19 17.9 16 21 12 21z"/>'};
 const icon=(n,c)=>`<svg class="i${c?' '+c:''}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 const LS='liftlog.v1';
-const BUILD='Dec 17, 7:10 PM';
+const BUILD='Dec 17, 10:10 PM';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -554,32 +554,24 @@ const kindCls=s=>s?(s.has('s')&&s.has('c')?'sc':s.has('s')?'s':'c'):'';
 const S={tab:'workout',view:'start',active:null,exId:null,rt:null,open:null,q:'',metric:'top',calOff:0};
 function saveActive(){if(S.active)put('active',S.active)}
 let activeT=null;function saveActiveSoon(){clearTimeout(activeT);activeT=setTimeout(saveActive,500)}
-/* one-time: Wednesday swaps Glute Extension for Outer Thigh (his ask, Dec 17) */
-function migrateWed(){
+/* one-time: his Dec 17 leg plan. Wednesday = Leg Press, Leg Extension, Leg Curl, Outer Thigh;
+   Sunday adds Back Extension. Saved copies are rewritten (set counts kept); a workout in progress is never touched */
+function migrateLegs(){
   if(mode==='loading')return;
-  try{if(localStorage.getItem(LS+'.mig.wedot'))return}catch(e){}
-  const r=docs.get('rt_wed');
-  if(r&&!r.deleted&&(r.items||[]).some(i=>i.ex==='glute-ext')){
-    const g=r.items.find(i=>i.ex==='glute-ext'),items=r.items.filter(i=>i.ex!=='glute-ext');
-    if(!items.some(i=>i.ex==='outer-thigh'))items.push({ex:'outer-thigh',sets:g.sets||3});
-    put('rt_wed',{...r,items});
+  try{if(localStorage.getItem(LS+'.mig.legs2'))return}catch(e){}
+  for(const id of ['rt_wed','rt_sun']){
+    const r=docs.get(id);if(!r||r.deleted)continue;
+    const def=DEF_RT.find(d=>d.id===id).items.map(i=>i.ex),old=r.items||[];
+    const items=id==='rt_wed'?def.map(ex=>({ex,sets:(old.find(i=>i.ex===ex)||{}).sets||3})):old.some(i=>i.ex==='back-ext')?old:[...old,{ex:'back-ext',sets:3}];
+    if(JSON.stringify(items)!==JSON.stringify(old.map(i=>({ex:i.ex,sets:i.sets}))))put(id,{...r,items});
   }
-  const a=S.active;
-  if(a&&a.routine==='rt_wed'&&a.items){
-    const k=a.items.findIndex(i=>i.ex==='glute-ext'&&!i.sets.some(s=>s.done)&&!(i.wsets||[]).some(s=>s.done));
-    if(k>=0){
-      const it=a.items.splice(k,1)[0];
-      if(!a.items.some(i=>i.ex==='outer-thigh')){it.ex='outer-thigh';delete it.wsets;a.items.push(it);addWarmSets(a)}
-      put('active',a);
-    }
-  }
-  try{localStorage.setItem(LS+'.mig.wedot','1')}catch(e){}
+  try{localStorage.setItem(LS+'.mig.legs2','1')}catch(e){}
 }
 function onData(first){
   const a=docs.get('active');
   if(!S.active&&a&&a.items){S.active=clone(a)}
   if(!a&&S.active&&mode==='db'&&!pending.active&&S.view!=='workout'){S.active=null}
-  migrateWed();
+  migrateLegs();
   if(S.view==='workout'&&!first&&document.activeElement&&document.activeElement.tagName==='INPUT')return;
   render();
 }
